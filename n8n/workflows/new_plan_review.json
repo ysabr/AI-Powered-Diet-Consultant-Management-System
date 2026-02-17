@@ -1,0 +1,70 @@
+{
+  "name": "Diet Consultant - New Plan Review",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-plan",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "name": "Webhook - New Plan",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.event }}",
+              "value2": "new_plan_generated"
+            }
+          ]
+        }
+      },
+      "name": "Check Event Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const data = items[0].json;\nconst summary = `🍽️ NEW DIET PLAN REVIEW NEEDED\\n\\nPatient: ${data.full_name} (@${data.username})\\nPlan ID: ${data.plan_id}\\nCalories: ${data.daily_calories} kcal/day\\nDiet Type: ${data.diet_type}\\nGoal: ${data.health_goal}\\nAllergies: ${(data.allergies || []).join(', ') || 'None'}\\nStatus: ${data.status}\\nCreated: ${data.created_at}\\n\\nPlease review this plan in the Diet Consultant dashboard.`;\n\nreturn [{ json: { ...data, formatted_summary: summary } }];"
+      },
+      "name": "Format Summary",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": "Review Tasks",
+        "fieldsUi": {
+          "values": [
+            { "column": "Timestamp", "fieldValue": "={{ $now.toISO() }}" },
+            { "column": "Patient", "fieldValue": "={{ $json.full_name }}" },
+            { "column": "Plan ID", "fieldValue": "={{ $json.plan_id }}" },
+            { "column": "Calories", "fieldValue": "={{ $json.daily_calories }}" },
+            { "column": "Goal", "fieldValue": "={{ $json.health_goal }}" },
+            { "column": "Status", "fieldValue": "Pending Review" }
+          ]
+        }
+      },
+      "name": "Google Sheets - Create Task",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "position": [910, 300],
+      "disabled": true,
+      "notes": "Enable and configure with your Google Sheets credentials"
+    }
+  ],
+  "connections": {
+    "Webhook - New Plan": { "main": [[{ "node": "Check Event Type", "type": "main", "index": 0 }]] },
+    "Check Event Type": { "main": [[{ "node": "Format Summary", "type": "main", "index": 0 }]] },
+    "Format Summary": { "main": [[{ "node": "Google Sheets - Create Task", "type": "main", "index": 0 }]] }
+  }
+}

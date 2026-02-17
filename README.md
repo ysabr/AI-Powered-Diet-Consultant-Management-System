@@ -16,6 +16,7 @@ A full-stack intelligent diet management platform integrating **AI-based diet pl
 | **Automation** | n8n webhooks for nutritionist workflow |
 
 ---
+#
 
 ## Features
 

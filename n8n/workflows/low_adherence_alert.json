@@ -1,0 +1,71 @@
+{
+  "name": "Diet Consultant - Low Adherence Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "low-adherence",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "name": "Webhook - Low Adherence",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.event }}",
+              "value2": "low_adherence_alert"
+            }
+          ]
+        }
+      },
+      "name": "Verify Event",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const data = items[0].json;\nconst alert = `⚠️ LOW ADHERENCE ALERT\\n\\nPatient: ${data.full_name} (@${data.username})\\nAdherence Rate: ${(data.overall_adherence_rate * 100).toFixed(0)}%\\nCurrent Weight: ${data.current_weight || 'N/A'} kg\\nWeight Change: ${data.weight_change || 'N/A'} kg\\nGoal: ${data.health_goal}\\nDaily Calories: ${data.daily_calories}\\nLatest Plan ID: ${data.latest_plan_id || 'N/A'}\\n\\nRecommendation: ${data.recommendation}\\n\\nImmediate nutritionist intervention recommended.`;\n\nreturn [{ json: { ...data, alert_message: alert, priority: 'HIGH', type: 'escalation' } }];"
+      },
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": "Escalation Tasks",
+        "fieldsUi": {
+          "values": [
+            { "column": "Timestamp", "fieldValue": "={{ $now.toISO() }}" },
+            { "column": "Priority", "fieldValue": "HIGH" },
+            { "column": "Patient", "fieldValue": "={{ $json.full_name }}" },
+            { "column": "Adherence Rate", "fieldValue": "={{ $json.overall_adherence_rate }}" },
+            { "column": "Current Weight", "fieldValue": "={{ $json.current_weight }}" },
+            { "column": "Recommendation", "fieldValue": "={{ $json.recommendation }}" },
+            { "column": "Status", "fieldValue": "Pending" }
+          ]
+        }
+      },
+      "name": "Google Sheets - Escalation Ticket",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "position": [910, 300],
+      "disabled": true,
+      "notes": "Enable and configure with your Google Sheets credentials"
+    }
+  ],
+  "connections": {
+    "Webhook - Low Adherence": { "main": [[{ "node": "Verify Event", "type": "main", "index": 0 }]] },
+    "Verify Event": { "main": [[{ "node": "Format Alert", "type": "main", "index": 0 }]] },
+    "Format Alert": { "main": [[{ "node": "Google Sheets - Escalation Ticket", "type": "main", "index": 0 }]] }
+  }
+}
